@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <title>llama.cpp memory planner</title>
-<meta name="tags" content="llm, gguf, vram">
-<meta name="description" content="Estimate VRAM and RAM for a GGUF model, tune llama.cpp flags, and copy the command.">
+<meta name="tags" content="llm, gguf, vram, quantization, planning">
+<meta name="description" content="Estimate VRAM and RAM for a GGUF model, compare quantizations, tune llama.cpp flags, and copy the command.">
 <meta name="emoji" content="🦙">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🦙%3C/text%3E%3C/svg%3E">
-<meta name="claude:search" content="Single-page tool that builds llama.cpp command lines (llama-server or llama-cli) while visualizing estimated VRAM and system RAM use. Choose a GPU, model, quantization, context size, GPU layers and KV cache type, then see stacked memory bars, a per-layer offload map and a copyable command. Similar to a GGUF VRAM calculator.">
+<meta name="claude:search" content="Single-page tool that builds llama.cpp command lines (llama-server or llama-cli). Compare quantizations, estimate VRAM/RAM, tune flags with auto-fit, visualize KV cache separately, and save/load presets. Similar to a GGUF VRAM calculator.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#eceff4;--card:#fff;--ink:#16202c;--mut:#5d6b7c;--line:#d3dae4;--track:#e1e6ee;--acc:#1f5fd6;--sw:#2f6fe0;--sk:#e39a12;--sc:#8a4fd8;--so:#7b8794;--moe:#12a39a;--bad:#d23c3c;--ok:#1f9a5a;--code:#101722;--codeink:#d5deea;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1219;--card:#161d27;--ink:#e6ebf2;--mut:#93a1b3;--line:#27323f;--track:#222c38;--acc:#5b9bff;--sw:#5b9bff;--sk:#f2b13a;--sc:#b58af2;--so:#7f8c9b;--moe:#2fcfc4;--bad:#ff6b6b;--ok:#4cc783;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0d1219;--card:#161d27;--ink:#e6ebf2;--mut:#93a1b3;--line:#27323f;--track:#222c38;--acc:#5b9bff;--sw:#5b9bff;--sk:#f2b13a;--sc:#b58af2;--so:#7f8c9b;--moe:#2fcfc4;--bad:#ff6b6b;--ok:#4cc783;color-scheme:dark}
+:root{--bg:#eceff4;--card:#fff;--ink:#16202c;--mut:#5d6b7c;--line:#d3dae4;--track:#e1e6ee;--acc:#1f5fd6;--sw:#2f6fe0;--sk:#e39a12;--sc:#8a4fd8;--so:#7b8794;--moe:#12a39a;--kv:#5d6b7c;--bad:#d23c3c;--ok:#1f9a5a;--code:#101722;--codeink:#d5deea;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1219;--card:#161d27;--ink:#e6ebf2;--mut:#93a1b3;--line:#27323f;--track:#222c38;--acc:#5b9bff;--sw:#5b9bff;--sk:#f2b13a;--sc:#b58af2;--so:#7f8c9b;--moe:#2fcfc4;--kv:#7f8c9b;--bad:#ff6b6b;--ok:#4cc783;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1219;--card:#161d27;--ink:#e6ebf2;--mut:#93a1b3;--line:#27323f;--track:#222c38;--acc:#5b9bff;--sw:#5b9bff;--sk:#f2b13a;--sc:#b58af2;--so:#7f8c9b;--moe:#2fcfc4;--kv:#7f8c9b;--bad:#ff6b6b;--ok:#4cc783;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -86,6 +86,7 @@ pre{background:var(--code);color:var(--codeink);padding:12px;border-radius:8px;o
  <div class="g" style="margin-top:0">
   <label class="w2">Model<select id="mod"></select></label>
   <label class="w2">Quantization<select id="q"></select></label>
+  <label class="w2">GGUF File<input id="model-file" type="file" accept=".gguf"></label>
  </div>
  <details><summary>Architecture (editable)</summary>
  <div class="g">
@@ -100,6 +101,7 @@ pre{background:var(--code);color:var(--codeink);padding:12px;border-radius:8px;o
  </div>
  <p class="note">Preset values are from memory. For exact numbers, check the GGUF metadata in the llama.cpp load log.</p>
  </details>
+<div id="multi-gpu" style="display:none;margin-top:10px"><h3>Multi-GPU Split</h3><div class="g"><label>Split mode<select id="split-mode"><option value="equal">Equal</option><option value="balanced">Balanced</option></select></label><label>Split layers<input id="split-layers" type="number" min="1" value="2"></label></div><div id="gpu-split-bars" style="margin-top:8px"></div></div>
 </section>
 <section><h2>Parameters</h2>
  <div class="row"><label for="ngl">GPU layers (-ngl): <b id="nglv"></b></label><button id="fitl" type="button">Fit VRAM</button></div>
@@ -115,6 +117,12 @@ pre{background:var(--code);color:var(--codeink);padding:12px;border-radius:8px;o
   <label>K cache type<select id="ctk"></select></label>
   <label>V cache type<select id="ctv"></select></label>
   <label class="w2">MoE experts on CPU (--n-cpu-moe)<input id="nc" type="number" min="0" value="0"></label>
+ </div>
+ <div class="g">
+  <label>Temperature (-t)<input id="temp" type="number" step="0.1" value="0.7"></label>
+  <label>Padding factor (-pf)<input id="pf" type="number" step="0.1" value="1.1"></label>
+  <label>Embedding head (-eh)<input id="eh" type="number" value="0"></label>
+ </div>
  </div>
  <div class="ck">
   <label><input type="checkbox" id="fa" checked>Flash attention</label>
@@ -140,17 +148,18 @@ pre{background:var(--code);color:var(--codeink);padding:12px;border-radius:8px;o
   <label class="w2">Model file<input id="file" type="text" value="model.gguf" style="width:400px; max-width:400px; white-space:nowrap; overflow:hidden"></label>
  </div>
  <pre id="cmd" style="max-width:600px"></pre>
- <div class="row"><span class="note" style="margin:0">Uses -fa on, which needs a recent llama.cpp build.</span><button id="copy" type="button">Copy</button></div>
+ <div class="row"><span class="note" style="margin:0">Uses -fa on, which needs a recent llama.cpp build.</span><button id="save" type="button">Save Config</button>
+ <button id="load" type="button">Load Config</button></div></div><div class="row"><span class="note" style="margin:0">Uses -fa on, which needs a recent llama.cpp build.</span><button id="copy" type="button">Copy</button></div></div></div>
 </section>
 </div>
 </div>
 </main>
 <script>
 const $=i=>document.getElementById(i),G=1073741824;
-const GPUS=[["No GPU (CPU only)",0],["RTX 3060 12GB",12],["RTX 3060 Ti 8GB",8],["RTX 3080 10GB",10],["RTX 3090 24GB",24],["RTX 4060 Ti 16GB",16],["RTX 4070 Ti Super 16GB",16],["RTX 4080 Super 16GB",16],["RTX 4090 24GB",24],["RTX 5070 Ti 16GB",16],["RTX 5080 16GB",16],["RTX 5090 32GB",32],["RTX A6000 48GB",48],["RTX PRO 6000 96GB",96],["RX 7900 XTX 24GB",24],["Arc B580 12GB",12],["Custom",16]];
-const MODELS=[["Llama 3.1 8B",8.03,32,4096,32,8,128,128256,0],["Mistral 7B v0.3",7.25,32,4096,32,8,128,32768,0],["Qwen2.5 14B",14.8,48,5120,40,8,128,152064,0],["Gemma 2 27B",27.2,46,4608,32,16,128,256000,0],["Qwen3 32B",32.8,64,5120,64,8,128,151936,0],["Llama 3.3 70B",70.6,80,8192,64,8,128,128256,0],["Mixtral 8x7B (MoE)",46.7,32,4096,32,8,128,32000,.96],["Qwen3 30B-A3B (MoE)",30.5,48,2048,32,4,128,151936,.95],["gpt-oss 20B (MoE)",20.9,24,2880,64,8,64,201088,.93],["gpt-oss 120B (MoE)",116.8,36,2880,64,8,64,201088,.97],["Custom",7,32,4096,32,8,128,32000,0]];
-const QS=[["Q2_K",2.63],["Q3_K_M",3.91],["Q4_0",4.55],["Q4_K_M",4.85],["MXFP4",4.25],["Q5_K_M",5.69],["Q6_K",6.56],["Q8_0",8.5],["F16",16]];
-const KVT={f16:2,q8_0:1.0625,q5_0:.6875,q4_0:.5625};
+const GPUS=[["No GPU (CPU only)",0],["Mac Studio M1 32GB",32],["Mac Studio M2 64GB",64],["Mac Studio M2 Max 64GB",64],["Mac Studio M2 Ultra 128GB",128],["RTX 3060 12GB",12],["RTX 3060 Ti 8GB",8],["RTX 3080 10GB",10],["RTX 3090 24GB",24],["RTX 3090 Ti 24GB",24],["RTX 4060 Ti 16GB",16],["RTX 4070 Ti 16GB",16],["RTX 4070 Ti Super 16GB",16],["RTX 4080 16GB",16],["RTX 4080 Super 16GB",16],["RTX 4090 24GB",24],["RTX 4090 D 16GB",16],["RTX 5070 Ti 16GB",16],["RTX 5080 16GB",16],["RTX 5090 32GB",32],["RTX A6000 48GB",48],["RTX A6000 Ada 48GB",48],["RTX PRO 6000 96GB",96],["AMD Threadripper 760 P 128GB",128],["AMD Threadripper 795 P 192GB",192],["RX 7900 XTX 24GB",24],["RX 7900 XDX 32GB",32],["Arc B580 12GB",12],["Custom",16]];
+const MODELS=[["Llama 3.1 8B",8.03,32,4096,32,8,128,128256,0],["Llama 3.1 70B",70.6,80,8192,64,8,128,128256,0],["Llama 3.2 1B",1.2,32,8192,32,8,128,50000,0],["Llama 3.2 3B",3.1,32,8192,32,8,128,50000,0],["Mistral 7B v0.3",7.25,32,4096,32,8,128,32768,0],["Mistral-Nemo 12B",12.3,40,8192,32,8,128,65536,0],["Qwen2.5 14B",14.8,48,5120,40,8,128,152064,0],["Qwen2.5 32B",32.0,54,8192,40,8,128,152064,0],["Qwen2.5 72B",72.3,80,8192,40,16,128,152064,0],["Gemma 2 9B",9.2,38,4096,32,16,128,256000,0],["Gemma 2 27B",27.2,46,4608,32,16,128,256000,0],["Gemma 3 27B",27.5,64,8192,64,16,128,256000,0],["Qwen3 32B",32.8,64,5120,64,8,128,151936,0],["Qwen3 30B-A3B (MoE)",30.5,48,2048,32,4,128,151936,.95],["Qwen3 48B-A2B (MoE)",48.0,48,2048,64,4,128,151936,.94],["Qwen3 57B-A2B (MoE)",57.0,48,2048,64,4,128,151936,.95],["Qwen3 72B",72.3,64,5120,64,8,128,151936,0],["gpt-oss 20B (MoE)",20.9,24,2880,64,8,64,201088,.93],["gpt-oss 120B (MoE)",116.8,36,2880,64,8,64,201088,.97],["Custom",7,32,4096,32,8,128,32000,0]];
+const QS=[["Q2_K",2.63],["Q3_K_M",3.91],["Q4_0",4.55],["Q4_K_M",4.85],["Q5_K_M",5.69],["Q6_K",6.56],["Q8_0",8.5],["IQ2_XS",3.35],["IQ3_XS",3.64],["IQ4_NL",4.50],["IQ4_NS",4.54],["IQ3_S",4.19],["IQ4_S",4.57],["IQ3_M",4.48],["IQ2_S",3.92],["F16",16],["BF16",16]];
+const KVT={f16:2,q8:1.0625,q5_0:.6875,q4_0:.5625,q4_k_m:.5125,q5_k_m:.625,q8:.5125,iq2_xs:.375,iq3_xs:.425,iq4_nl:.50,iq4_ns:.504,iq3_s:.535,iq4_s:.537,iq3_m:.533,iq2_s:.492,q4_k_s:.537,q5_k_s:.626};
 const opt=(a,f)=>a.map(f).join('');
 $('gpu').innerHTML=opt(GPUS,(g,i)=>`<option value="${i}">${g[0]}</option>`);
 $('mod').innerHTML=opt(MODELS,(m,i)=>`<option value="${i}">${m[0]}</option>`);
