@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My tools</title>
+<meta name="description" content="An index of the single-page tools in this repository, generated at deploy time.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#eceff4;--card:#fff;--ink:#16202c;--mut:#5d6b7c;--line:#d3dae4;--acc:#1f5fd6;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1219;--card:#161d27;--ink:#e6ebf2;--mut:#93a1b3;--line:#27323f;--acc:#5b9bff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:960px;margin:0 auto;padding:28px 16px 56px}
+h1{font-size:28px;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:16px;margin:26px 0 0}
+.sub{color:var(--mut);margin:0 0 16px;font-size:14px;min-height:1.4em}
+input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips button{font:inherit;font-size:14px;padding:5px 13px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+input:focus-visible,button:focus-visible,a.card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:10px}
+a.card{display:flex;gap:12px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
+a.card:hover{border-color:var(--acc)}
+.em{flex:none;width:44px;height:44px;border-radius:10px;background:var(--bg);display:grid;place-items:center;font-size:24px}
+.card b{display:block}
+.card p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.new{font-size:11px;background:var(--acc);color:#fff;border-radius:4px;padding:1px 6px;margin-left:8px;vertical-align:1px}
+.tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tg i{font-style:normal;font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:4px;padding:0 6px}
+.msg{color:var(--mut);margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+<h1 id="t"></h1>
+<p class="sub" id="count"></p>
+<input id="q" type="search" placeholder="Search tools" autocomplete="off">
+<div class="chips" id="chips" hidden></div>
+<div id="list"></div>
+<p class="msg" id="msg"></p>
+</main>
+<script>
+const CONFIG={title:"My tools"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pretty=n=>n.replace(/[-_]+/g," ").replace(/^./,c=>c.toUpperCase());
+let all=[],cats={},cat="";
+const label=k=>k===""?"Other":(cats[k]&&cats[k].title)||pretty(k);
+const sortCat=(a,b)=>(a===""?1:0)-(b===""?1:0)||label(a).localeCompare(label(b));
+
+function card(t){
+ const isNew=Date.now()-Date.parse(t.added)<30*864e5;
+ const href="./"+t.path.split("/").map(encodeURIComponent).join("/")+"/";
+ return `<a class="card" href="${esc(href)}"><span class="em">${esc(t.emoji||"🧩")}</span><span><b>${esc(t.title)}${isNew?'<span class="new">New</span>':""}</b><p>${esc(t.description)}</p>${t.tags.length?`<span class="tg">${t.tags.map(x=>`<i>${esc(x)}</i>`).join("")}</span>`:""}</span></a>`;
+}
+
+function draw(){
+ const q=$("q").value.trim().toLowerCase();
+ const list=all.filter(t=>(!cat||t.category===cat)&&[t.title,t.description,t.slug,label(t.category),...t.tags].join(" ").toLowerCase().includes(q));
+ const g={};list.forEach(t=>(g[t.category]=g[t.category]||[]).push(t));
+ $("list").innerHTML=Object.keys(g).sort(sortCat).map(k=>{
+  const e=(cats[k]&&cats[k].emoji)||"";
+  return `<h2>${e?esc(e)+" ":""}${esc(label(k))}</h2><div class="grid">${g[k].sort((a,b)=>a.title.localeCompare(b.title)).map(card).join("")}</div>`;
+ }).join("");
+ $("count").textContent=all.length?(q||cat?`${list.length} of ${all.length} tools`:`${all.length} tool${all.length===1?"":"s"}`):"";
+ $("msg").textContent=all.length&&!list.length?"No tools match.":"";
+}
+
+function chips(){
+ const ks=[...new Set(all.map(t=>t.category))].sort(sortCat);
+ $("chips").hidden=ks.length<2;
+ $("chips").innerHTML=[["","All"],...ks.map(k=>[k,label(k)])].map(([k,l])=>`<button type="button" data-k="${esc(k)}" aria-pressed="${k===cat}">${esc(l)}</button>`).join("");
+}
+$("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.k;chips();draw()});
+$("q").addEventListener("input",draw);
+
+document.title=CONFIG.title;$("t").textContent=CONFIG.title;
+fetch("./tools.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+ all=d.tools||[];cats=d.categories||{};
+ if(!all.length){$("msg").textContent="No tools yet. Add a folder with an index.html inside it.";return}
+ chips();draw();
+}).catch(()=>{$("msg").textContent="Could not load tools.json. The deploy workflow creates it, so this page works once it is live on GitHub Pages."});
+</script>
+</body>
+</html>

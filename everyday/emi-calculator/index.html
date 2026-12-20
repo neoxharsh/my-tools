@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EMI calculator</title>
+<meta name="description" content="Work out monthly loan payments, total interest and a yearly repayment schedule.">
+<meta name="emoji" content="🏦">
+<meta name="tags" content="loan, emi, finance">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🏦%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#eceff4;--card:#fff;--ink:#16202c;--mut:#5d6b7c;--line:#d3dae4;--acc:#1f5fd6;--ok:#1f9a5a;--bad:#d23c3c;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1219;--card:#161d27;--ink:#e6ebf2;--mut:#93a1b3;--line:#27323f;--acc:#5b9bff;--ok:#4cc783;--bad:#ff6b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:18px 16px 48px}
+.back{color:var(--acc);font-size:14px;text-decoration:none}
+h1{font-size:24px;margin:8px 0 4px}h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+label{display:block;font-size:12px;color:var(--mut)}
+input,select,textarea,button{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;margin-top:3px}
+textarea{min-height:140px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+button{width:auto;cursor:pointer;background:var(--acc);color:#fff;border:0;font-weight:600;font-size:14px;padding:8px 14px;margin:0}
+.bt{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:end}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kv div{background:var(--bg);border-radius:8px;padding:10px}
+.kv b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.kv span{font-size:12px;color:var(--mut)}
+.bar{height:14px;border-radius:4px;background:var(--line);overflow:hidden;display:flex}.bar i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+pre{white-space:pre-wrap;word-break:break-word;margin:0;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.mut{color:var(--mut);font-size:13px}
+mark{background:#f2b13a66;color:inherit;border-radius:2px}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="../../">All tools</a>
+<h1>EMI calculator</h1>
+<p class="sub">Work out monthly loan payments, total interest and a yearly repayment schedule.</p>
+<section><div class="g">
+<label>Loan amount<input id="p" type="number" value="1000000"></label>
+<label>Interest rate (% per year)<input id="r" type="number" step="0.05" value="9"></label>
+<label>Tenure<input id="n" type="number" value="5"></label>
+<label>Tenure unit<select id="u"><option value="y">Years</option><option value="m">Months</option></select></label>
+<label>Currency<select id="c"><option value="en-IN|INR">₹ INR</option><option value="en-US|USD">$ USD</option><option value="en-GB|GBP">£ GBP</option><option value="de-DE|EUR">€ EUR</option></select></label>
+</div></section>
+<section><div class="kv"><div><b id="e"></b><span>Monthly EMI</span></div><div><b id="i"></b><span>Total interest</span></div><div><b id="t"></b><span>Total payable</span></div></div>
+<div class="bar" style="margin-top:12px"><i id="bp" style="background:var(--acc)"></i><i id="bi" style="background:#e39a12"></i></div>
+<p class="mut"><span style="color:var(--acc)">Principal</span> and <span style="color:#e39a12">interest</span> as a share of the total payable.</p></section>
+<section><h2>Yearly schedule</h2><div style="overflow-x:auto"><table><thead><tr><th>Year</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead><tbody id="tb"></tbody></table></div></section>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+function u(){
+ const P=+$("p").value||0,R=(+$("r").value||0)/1200,n=Math.round((+$("n").value||0)*($("u").value==="y"?12:1));
+ const [loc,cur]=$("c").value.split("|"),f=x=>new Intl.NumberFormat(loc,{style:"currency",currency:cur,maximumFractionDigits:0}).format(x);
+ if(P<=0||n<=0||n>1200){["e","i","t"].forEach(k=>$(k).textContent="n/a");$("tb").innerHTML="";return}
+ const emi=R?P*R*Math.pow(1+R,n)/(Math.pow(1+R,n)-1):P/n,tot=emi*n,intr=tot-P;
+ $("e").textContent=f(emi);$("i").textContent=f(intr);$("t").textContent=f(tot);
+ $("bp").style.width=P/tot*100+"%";$("bi").style.width=intr/tot*100+"%";
+ let bal=P,yp=0,yi=0,rows="";
+ for(let m=1;m<=n;m++){
+  const it=bal*R,pr=emi-it;bal-=pr;yp+=pr;yi+=it;
+  if(m%12===0||m===n){rows+=`<tr><td>${Math.ceil(m/12)}</td><td>${f(yp)}</td><td>${f(yi)}</td><td>${f(Math.max(0,bal))}</td></tr>`;yp=yi=0}
+ }
+ $("tb").innerHTML=rows;
+}
+document.addEventListener("input",u);u();
+</script>
+</body>
+</html>

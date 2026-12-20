@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unit converter</title>
+<meta name="description" content="Convert length, weight, volume, speed, area, temperature and data sizes.">
+<meta name="emoji" content="📏">
+<meta name="tags" content="units, convert, temperature">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📏%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#eceff4;--card:#fff;--ink:#16202c;--mut:#5d6b7c;--line:#d3dae4;--acc:#1f5fd6;--ok:#1f9a5a;--bad:#d23c3c;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1219;--card:#161d27;--ink:#e6ebf2;--mut:#93a1b3;--line:#27323f;--acc:#5b9bff;--ok:#4cc783;--bad:#ff6b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:18px 16px 48px}
+.back{color:var(--acc);font-size:14px;text-decoration:none}
+h1{font-size:24px;margin:8px 0 4px}h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+label{display:block;font-size:12px;color:var(--mut)}
+input,select,textarea,button{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;margin-top:3px}
+textarea{min-height:140px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+button{width:auto;cursor:pointer;background:var(--acc);color:#fff;border:0;font-weight:600;font-size:14px;padding:8px 14px;margin:0}
+.bt{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:end}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kv div{background:var(--bg);border-radius:8px;padding:10px}
+.kv b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.kv span{font-size:12px;color:var(--mut)}
+.bar{height:14px;border-radius:4px;background:var(--line);overflow:hidden;display:flex}.bar i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+pre{white-space:pre-wrap;word-break:break-word;margin:0;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.mut{color:var(--mut);font-size:13px}
+mark{background:#f2b13a66;color:inherit;border-radius:2px}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="../../">All tools</a>
+<h1>Unit converter</h1>
+<p class="sub">Convert length, weight, volume, speed, area, temperature and data sizes.</p>
+<section><div class="g">
+<label>Category<select id="c"></select></label>
+<label>Value<input id="v" type="number" value="1" step="any"></label>
+<label>From<select id="a"></select></label>
+<label>To<select id="b"></select></label></div>
+<div class="bt"><button id="sw" type="button">Swap units</button></div></section>
+<section><div class="kv"><div><b id="r"></b><span id="rl"></span></div></div></section>
+<section><h2>All units</h2><table><tbody id="tb"></tbody></table></section>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const U={Length:{mile:1609.344,km:1000,m:1,cm:.01,mm:.001,ft:.3048,in:.0254,yd:.9144},
+Weight:{kg:1,lb:.45359237,g:.001,mg:1e-6,oz:.028349523125,tonne:1000},
+Volume:{l:1,gal:3.785411784,ml:.001,cup:.2365882365,tbsp:.01478676478,tsp:.00492892159,"fl oz":.0295735296},
+Speed:{"km/h":1/3.6,mph:.44704,"m/s":1,knot:.514444},
+Area:{"m²":1,"ft²":.09290304,acre:4046.8564224,hectare:1e4,"km²":1e6,"cm²":1e-4},
+Data:{GB:1e9,GiB:1073741824,MB:1e6,MiB:1048576,KB:1e3,KiB:1024,TB:1e12,B:1},
+Temperature:{"°C":1,"°F":1,K:1}};
+const T={"°C":[x=>x,x=>x],"°F":[x=>(x-32)*5/9,x=>x*9/5+32],K:[x=>x-273.15,x=>x+273.15]};
+const conv=(v,a,b,c)=>c==="Temperature"?T[b][1](T[a][0](v)):v*U[c][a]/U[c][b];
+const fmt=x=>!isFinite(x)?"n/a":(Math.abs(x)>=1e12||(x!==0&&Math.abs(x)<1e-6))?x.toExponential(4):String(+x.toPrecision(10));
+function cat(){
+ const us=Object.keys(U[$("c").value]),o=us.map(x=>`<option>${x}</option>`).join("");
+ $("a").innerHTML=o;$("b").innerHTML=o;$("a").value=us[0];$("b").value=us[1];u();
+}
+function u(){
+ const c=$("c").value,v=+$("v").value,a=$("a").value,b=$("b").value;
+ $("rl").textContent=fmt(v)+" "+a+" equals";
+ $("r").textContent=fmt(conv(v,a,b,c))+" "+b;
+ $("tb").innerHTML=Object.keys(U[c]).map(x=>`<tr><td>${x}</td><td>${fmt(conv(v,a,x,c))}</td></tr>`).join("");
+}
+$("c").innerHTML=Object.keys(U).map(x=>`<option>${x}</option>`).join("");
+$("c").onchange=cat;["v","a","b"].forEach(i=>$(i).oninput=u);
+$("sw").onclick=()=>{const t=$("a").value;$("a").value=$("b").value;$("b").value=t;u()};
+cat();
+</script>
+</body>
+</html>

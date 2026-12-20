@@ -1,0 +1,14 @@
+{
+  "ai": {
+    "title": "AI and LLMs",
+    "emoji": "🧠"
+  },
+  "dev": {
+    "title": "Developer tools",
+    "emoji": "🛠️"
+  },
+  "everyday": {
+    "title": "Everyday",
+    "emoji": "🧰"
+  }
+}
