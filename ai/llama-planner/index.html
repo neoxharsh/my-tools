@@ -137,7 +137,7 @@ pre{background:var(--code);color:var(--codeink);padding:12px;border-radius:8px;o
  <div class="g" style="margin-top:0">
   <label>Program<select id="tool"><option>llama-server</option><option>llama-cli</option></select></label>
   <label>Shell<select id="sh"><option value="bash">bash / zsh</option><option value="ps">PowerShell</option><option value="cmd">cmd</option></select></label>
-  <label class="w2">Model file<input id="file" type="text" value="model.gguf"></label>
+  <label class="w2">Model file<input id="file" type="text" value="model.gguf" style="max-width:400px"></label>
  </div>
  <pre id="cmd"></pre>
  <div class="row"><span class="note" style="margin:0">Uses -fa on, which needs a recent llama.cpp build.</span><button id="copy" type="button">Copy</button></div>
@@ -222,7 +222,7 @@ function cmd(s,c){
  return a.join(nl)}
 function modSel(){const m=MODELS[+$('mod').value];['mp','ml','me','mh','mk','md','mv','mx'].forEach((id,i)=>$(id).value=m[i+1]);$('nc').value=0;$('ngl').max=m[2]+1}
 function gpuSel(){const g=GPUS[+$('gpu').value];if(g[0]==='Custom')return;$('vr').value=g[1];if(!g[1])$('gc').value=0;else if(!+$('gc').value)$('gc').value=1}
-function upd(){$('ngl').max=(+$('ml').value||1)+1;const s=S();$('nc').disabled=!(s.x>0);$('nc').max=s.l;render(s,calc(s))}
+function upd(){$('ngl').max=(+$('ml').value||1)+1;const s=S();$('nc').disabled=false;$('nc').max=s.l;render(s,calc(s))}
 document.addEventListener('input',e=>{const id=e.target.id;
  if(id==='gpu')gpuSel();else if(id==='mod')modSel();
  else if(id==='ctxr')$('ctx').value=$('ctxr').value;else if(id==='ctx')$('ctxr').value=$('ctx').value;

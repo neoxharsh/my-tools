@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>llama.cpp memory planner</title>
+<meta name="tags" content="llm, gguf, vram">
+<meta name="description" content="Estimate VRAM and RAM for a GGUF model, tune llama.cpp flags, and copy the command.">
+<meta name="emoji" content="🦙">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🦙%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="Single-page tool that builds llama.cpp command lines (llama-server or llama-cli) while visualizing estimated VRAM and system RAM use. Choose a GPU, model, quantization, context size, GPU layers and KV cache type, then see stacked memory bars, a per-layer offload map and a copyable command. Similar to a GGUF VRAM calculator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eceff4;--card:#fff;--ink:#16202c;--mut:#5d6b7c;--line:#d3dae4;--track:#e1e6ee;--acc:#1f5fd6;--sw:#2f6fe0;--sk:#e39a12;--sc:#8a4fd8;--so:#7b8794;--moe:#12a39a;--bad:#d23c3c;--ok:#1f9a5a;--code:#101722;--codeink:#d5deea;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1219;--card:#161d27;--ink:#e6ebf2;--mut:#93a1b3;--line:#27323f;--track:#222c38;--acc:#5b9bff;--sw:#5b9bff;--sk:#f2b13a;--sc:#b58af2;--so:#7f8c9b;--moe:#2fcfc4;--bad:#ff6b6b;--ok:#4cc783;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1219;--card:#161d27;--ink:#e6ebf2;--mut:#93a1b3;--line:#27323f;--track:#222c38;--acc:#5b9bff;--sw:#5b9bff;--sk:#f2b13a;--sc:#b58af2;--so:#7f8c9b;--moe:#2fcfc4;--bad:#ff6b6b;--ok:#4cc783;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.top .r{display:flex;justify-content:space-between;gap:6px;font-size:12px;margin-bottom:3px}
+main{max-width:1080px;margin:0 auto;padding:14px}
+h1{font-size:22px;margin:4px 0 2px;letter-spacing:-.01em}
+.sub{color:var(--mut);font-size:13px;margin:0 0 12px}
+h2{font-size:15px;margin:0 0 10px}
+h3{font-size:14px;margin:16px 0 6px;display:flex;justify-content:space-between;gap:8px}
+h3 small{color:var(--mut);font-weight:400;font-size:13px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.cols{display:grid;gap:0 14px}
+@media(min-width:900px){.cols{grid-template-columns:1fr 1fr;align-items:start}}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:10px}
+.w2{grid-column:span 2}
+label{display:block;font-size:12px;color:var(--mut)}
+input,select,button{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;margin-top:3px}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc);margin:6px 0 0}
+input[type=checkbox]{width:auto;margin:0 7px 0 0}
+button{width:auto;cursor:pointer;margin:0;background:var(--acc);color:#fff;border:0;padding:5px 11px;font-size:13px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ck{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px}
+.ck label{font-size:14px;color:var(--ink);display:flex;align-items:center}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px}
+.row label{margin:0}.row b{color:var(--ink)}
+details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:12px}
+.bar{height:12px;border-radius:4px;background:var(--track);display:flex;overflow:hidden}
+.bar.big{height:38px;border-radius:6px}
+.bar>i{display:block;height:100%;min-width:0}
+.bar.over{outline:2px solid var(--bad);outline-offset:1px}
+.sw{background:var(--sw)}.sk{background:var(--sk)}.sc{background:var(--sc)}.so{background:var(--so)}
+.sr{background:repeating-linear-gradient(45deg,var(--so) 0 3px,transparent 3px 7px);opacity:.55}
+.lg{display:flex;align-items:center;gap:8px;font-size:13px;padding:2px 0}
+.lg i{width:10px;height:10px;border-radius:2px;flex:none}
+.lg b{margin-left:auto;font-variant-numeric:tabular-nums}
+.map{display:flex;flex-wrap:wrap;gap:3px}
+.map i{width:11px;height:16px;border-radius:2px;background:var(--track)}
+.map i.g{background:var(--sw)}
+.map i.m{background:linear-gradient(180deg,var(--sw) 50%,var(--moe) 50%)}
+.mk{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin-top:8px}
+.mk i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.wn{font-size:13px;padding:6px 10px;border-left:3px solid var(--bad);margin:8px 0 0;background:var(--track);border-radius:0 6px 6px 0}
+.wn.ok{border-color:var(--ok)}.wn.tip{border-color:var(--sk)}
+pre{background:var(--code);color:var(--codeink);padding:12px;border-radius:8px;overflow-x:auto;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;margin:10px 0 0;white-space:pre}
+.note{font-size:12px;color:var(--mut);margin-top:10px}
+</style>
+</head>
+<body>
+<header class="top">
+ <div><div class="r"><b>VRAM</b><span id="tv"></span></div><div class="bar" id="tvb"></div></div>
+ <div><div class="r"><b>System RAM</b><span id="tr"></span></div><div class="bar" id="trb"></div></div>
+</header>
+<main>
+<h1>llama.cpp memory planner</h1>
+<p class="sub">Pick your hardware and model, tune the flags, and watch where the memory goes. Estimates are roughly ±10%, so leave some headroom.</p>
+<div class="cols">
+<div>
+<section><h2>Hardware</h2>
+ <div class="g" style="margin-top:0">
+  <label class="w2">GPU<select id="gpu"></select></label>
+  <label>GPU count<input id="gc" type="number" min="0" max="8" value="1"></label>
+  <label>VRAM per GPU (GiB)<input id="vr" type="number" min="0" step="1" value="24"></label>
+  <label>VRAM reserved (GiB)<input id="gr" type="number" min="0" step=".5" value="1"></label>
+  <label>System RAM (GiB)<input id="ram" type="number" min="1" step="1" value="64"></label>
+  <label>OS and apps (GiB)<input id="os" type="number" min="0" step=".5" value="6"></label>
+ </div>
+</section>
+<section><h2>Model</h2>
+ <div class="g" style="margin-top:0">
+  <label class="w2">Model<select id="mod"></select></label>
+  <label class="w2">Quantization<select id="q"></select></label>
+ </div>
+ <details><summary>Architecture (editable)</summary>
+ <div class="g">
+  <label>Params (B)<input id="mp" type="number" step=".1"></label>
+  <label>Layers<input id="ml" type="number" min="1"></label>
+  <label>Hidden size<input id="me" type="number"></label>
+  <label>Attn heads<input id="mh" type="number"></label>
+  <label>KV heads<input id="mk" type="number"></label>
+  <label>Head dim<input id="md" type="number"></label>
+  <label>Vocab size<input id="mv" type="number"></label>
+  <label>Expert share (0–1)<input id="mx" type="number" step=".01" min="0" max="1"></label>
+ </div>
+ <p class="note">Preset values are from memory. For exact numbers, check the GGUF metadata in the llama.cpp load log.</p>
+ </details>
+</section>
+<section><h2>Parameters</h2>
+ <div class="row"><label for="ngl">GPU layers (-ngl): <b id="nglv"></b></label><button id="fitl" type="button">Fit VRAM</button></div>
+ <input id="ngl" type="range" min="0" max="81" value="81">
+ <div class="row"><label for="ctx">Context size (-c)</label><button id="fitc" type="button">Fit max</button></div>
+ <input id="ctx" type="number" min="256" step="1024" value="8192">
+ <input id="ctxr" type="range" min="1024" max="262144" step="1024" value="8192">
+ <div class="g">
+  <label>Batch (-b)<input id="b" type="number" value="2048"></label>
+  <label>Ubatch (-ub)<input id="ub" type="number" value="512"></label>
+  <label>Parallel slots (-np)<input id="np" type="number" min="1" value="1"></label>
+  <label>Threads (-t)<input id="thr" type="number" min="1" value="8"></label>
+  <label>K cache type<select id="ctk"></select></label>
+  <label>V cache type<select id="ctv"></select></label>
+  <label class="w2">MoE experts on CPU (--n-cpu-moe)<input id="nc" type="number" min="0" value="0"></label>
+ </div>
+ <div class="ck">
+  <label><input type="checkbox" id="fa" checked>Flash attention</label>
+  <label><input type="checkbox" id="nokv">Keep KV on CPU</label>
+  <label><input type="checkbox" id="mlock">mlock</label>
+  <label><input type="checkbox" id="nommap">no-mmap</label>
+ </div>
+</section>
+</div>
+<div>
+<section><h2>Memory estimate</h2>
+ <div class="sub" id="sum" style="margin:0"></div>
+ <h3>VRAM <small id="vt"></small></h3><div class="bar big" id="vb"></div><div id="vl" style="margin-top:8px"></div>
+ <h3>System RAM <small id="rt"></small></h3><div class="bar big" id="rb"></div><div id="rl" style="margin-top:8px"></div>
+ <h3>Layer placement <small id="mt"></small></h3><div class="map" id="map"></div>
+ <div class="mk"><span><i style="background:var(--sw)"></i>GPU</span><span><i style="background:linear-gradient(180deg,var(--sw) 50%,var(--moe) 50%)"></i>GPU, experts on CPU</span><span><i style="background:var(--track)"></i>CPU</span></div>
+ <div id="warn"></div>
+</section>
+<section><h2>Command</h2>
+ <div class="g" style="margin-top:0">
+  <label>Program<select id="tool"><option>llama-server</option><option>llama-cli</option></select></label>
+  <label>Shell<select id="sh"><option value="bash">bash / zsh</option><option value="ps">PowerShell</option><option value="cmd">cmd</option></select></label>
+  <label class="w2">Model file<input id="file" type="text" value="model.gguf" style="max-width:400px"></label>
+ </div>
+ <pre id="cmd"></pre>
+ <div class="row"><span class="note" style="margin:0">Uses -fa on, which needs a recent llama.cpp build.</span><button id="copy" type="button">Copy</button></div>
+</section>
+</div>
+</div>
+</main>
+<script>
+const $=i=>document.getElementById(i),G=1073741824;
+const GPUS=[["No GPU (CPU only)",0],["RTX 3060 12GB",12],["RTX 3060 Ti 8GB",8],["RTX 3080 10GB",10],["RTX 3090 24GB",24],["RTX 4060 Ti 16GB",16],["RTX 4070 Ti Super 16GB",16],["RTX 4080 Super 16GB",16],["RTX 4090 24GB",24],["RTX 5070 Ti 16GB",16],["RTX 5080 16GB",16],["RTX 5090 32GB",32],["RTX A6000 48GB",48],["RTX PRO 6000 96GB",96],["RX 7900 XTX 24GB",24],["Arc B580 12GB",12],["Custom",16]];
+const MODELS=[["Llama 3.1 8B",8.03,32,4096,32,8,128,128256,0],["Mistral 7B v0.3",7.25,32,4096,32,8,128,32768,0],["Qwen2.5 14B",14.8,48,5120,40,8,128,152064,0],["Gemma 2 27B",27.2,46,4608,32,16,128,256000,0],["Qwen3 32B",32.8,64,5120,64,8,128,151936,0],["Llama 3.3 70B",70.6,80,8192,64,8,128,128256,0],["Mixtral 8x7B (MoE)",46.7,32,4096,32,8,128,32000,.96],["Qwen3 30B-A3B (MoE)",30.5,48,2048,32,4,128,151936,.95],["gpt-oss 20B (MoE)",20.9,24,2880,64,8,64,201088,.93],["gpt-oss 120B (MoE)",116.8,36,2880,64,8,64,201088,.97],["Custom",7,32,4096,32,8,128,32000,0]];
+const QS=[["Q2_K",2.63],["Q3_K_M",3.91],["Q4_0",4.55],["Q4_K_M",4.85],["MXFP4",4.25],["Q5_K_M",5.69],["Q6_K",6.56],["Q8_0",8.5],["F16",16]];
+const KVT={f16:2,q8_0:1.0625,q5_0:.6875,q4_0:.5625};
+const opt=(a,f)=>a.map(f).join('');
+$('gpu').innerHTML=opt(GPUS,(g,i)=>`<option value="${i}">${g[0]}</option>`);
+$('mod').innerHTML=opt(MODELS,(m,i)=>`<option value="${i}">${m[0]}</option>`);
+$('q').innerHTML=opt(QS,q=>`<option value="${q[1]}">${q[0]} (${q[1]} bpw)</option>`);
+for(const id of['ctk','ctv'])$(id).innerHTML=Object.keys(KVT).map(k=>`<option>${k}</option>`).join('');
+const F=x=>x.toFixed(x<10?2:1);
+function S(){const n=i=>+$(i).value||0;return{gc:n('gc'),vr:n('vr'),gr:n('gr'),ram:n('ram'),os:n('os'),p:n('mp'),l:Math.max(1,n('ml')),e:n('me'),h:n('mh'),kv:n('mk'),hd:n('md'),v:n('mv'),x:n('mx'),bpw:+$('q').value,ngl:n('ngl'),ctx:Math.max(256,n('ctx')),b:n('b'),ub:Math.max(1,n('ub')),np:Math.max(1,n('np')),kn:$('ctk').value,vn:$('ctv').value,fa:$('fa').checked,nc:n('nc'),nokv:$('nokv').checked}}
+function calc(s){
+ const hasG=s.gc>0&&s.vr>0,T=s.p*1e9*s.bpw/8/G;
+ const emb=Math.min(s.v*s.e*s.bpw/8/G,T*.06),lw=(T-2*emb)/s.l;
+ const g=hasG?Math.min(s.ngl,s.l):0,outG=hasG&&s.ngl>s.l;
+ const nc=Math.min(s.nc,g),ex=lw*s.x;
+ const wG=g*lw-nc*ex+(outG?emb:0),wC=(s.l-g)*lw+nc*ex+emb+(outG?0:emb);
+ const kvT=s.l*s.kv*s.hd*(KVT[s.kn]+KVT[s.vn])*s.ctx/G;
+ const kvG=s.nokv?0:kvT*g/s.l,kvC=kvT-kvG;
+ const cb=(s.ub*s.v*4+s.ub*s.e*48+(s.fa?0:s.h*s.ub*s.ctx*4))/G+.1;
+ const n=Math.max(1,s.gc);
+ const gpu={w:wG/n,kv:kvG/n,cb:hasG?cb:0,ov:hasG?.4:0};gpu.t=gpu.w+gpu.kv+gpu.cb+gpu.ov;
+ const cpu={w:wC,kv:kvC,cb:(!hasG||g<s.l||s.nokv)?cb:.1,ov:.3};cpu.t=cpu.w+cpu.kv+cpu.cb+cpu.ov;
+ return{gpu,cpu,T,kvT,g,outG,nc,hasG}}
+const fits=s=>{const c=calc(s);return(!c.hasG||c.gpu.t<=s.vr-s.gr)&&c.cpu.t<=s.ram-s.os};
+function fitL(s){if(!(s.gc>0&&s.vr>0))return 0;for(let k=s.l+1;k>0;k--){s.ngl=k;if(calc(s).gpu.t<=s.vr-s.gr)return k}return 0}
+function fitC(s){let lo=1,hi=4096;while(lo<hi){const m=Math.ceil((lo+hi)/2);s.ctx=m*256;if(fits(s))lo=m;else hi=m-1}return Math.max(1024,Math.floor(lo*256/1024)*1024)}
+function bar(id,parts,cap,res){const el=$(id),u=parts.reduce((a,p)=>a+p[1],0),t=Math.max(cap,u+res)||1;
+ el.innerHTML=parts.map(p=>`<i class="${p[0]}" style="width:${p[1]/t*100}%"></i>`).join('')+(res?`<i class="sr" style="width:${res/t*100}%"></i>`:'');
+ el.classList.toggle('over',u+res>cap+.005);return u}
+const L=(c,n,v)=>`<div class="lg"><i class="${c}"></i><span>${n}</span><b>${F(v)} GiB</b></div>`;
+function render(s,c){
+ const q=c.gpu,u=c.cpu,vc=c.hasG?s.vr:0,gp=[['sw',q.w],['sk',q.kv],['sc',q.cb],['so',q.ov]],cp=[['sw',u.w],['sk',u.kv],['sc',u.cb],['so',u.ov]];
+ const vr=c.hasG?s.gr:0;
+ let vu=0;for(const id of['vb','tvb'])vu=bar(id,gp,vc,vr);
+ let ru=0;for(const id of['rb','trb'])ru=bar(id,cp,s.ram,s.os);
+ const vs=c.hasG?`${F(vu+vr)} / ${s.vr} GiB`:'no GPU',rs=`${F(ru+s.os)} / ${s.ram} GiB`;
+ $('tv').textContent=vs;$('tr').textContent=rs;
+ $('vt').textContent=c.hasG?vs+(s.gc>1?` per GPU, ×${s.gc} even split`:''):'no GPU selected';$('rt').textContent=rs;
+ $('vl').innerHTML=c.hasG?L('sw','Weights',q.w)+L('sk','KV cache',q.kv)+L('sc','Compute buffers',q.cb)+L('so','CUDA context',q.ov)+L('sr','Reserved',vr):'';
+ $('rl').innerHTML=L('sw','Weights',u.w)+L('sk','KV cache',u.kv)+L('sc','Compute buffers',u.cb)+L('so','Runtime',u.ov)+L('sr','OS and apps',s.os);
+ $('nglv').textContent=s.ngl>s.l?'all + output':s.ngl+' / '+s.l;
+ $('sum').textContent=`${c.g}/${s.l} layers on GPU${c.outG?' + output':''}. Model ${F(c.T)} GiB, KV cache ${F(c.kvT)} GiB (${s.kn}/${s.vn}).`;
+ $('mt').textContent=c.nc?`${c.nc} layers with CPU experts`:'';
+ $('map').innerHTML=Array.from({length:s.l},(_,i)=>`<i class="${i<c.g?(i<c.nc?'m':'g'):''}"></i>`).join('');
+ const w=[];
+ if(c.hasG&&vu+vr>vc+.005)w.push(['','VRAM is over by '+F(vu+vr-vc)+' GiB. Lower GPU layers, context or KV cache precision.']);
+ if(ru+s.os>s.ram+.005)w.push(['','System RAM is over by '+F(ru+s.os-s.ram)+' GiB. The model will swap or fail to load.']);
+ if(!w.length)w.push(['ok',(c.hasG?F(vc-vu-vr)+' GiB VRAM and ':'')+F(s.ram-ru-s.os)+' GiB RAM to spare.']);
+ if(s.vn!=='f16'&&!s.fa)w.push(['','A quantized V cache needs flash attention. Turn it on or set V to f16.']);
+ if(s.ub>s.b)w.push(['','Ubatch should not be larger than batch.']);
+ if(s.np>1)w.push(['tip',`Context is shared by ${s.np} slots: ${Math.floor(s.ctx/s.np)} tokens each.`]);
+ if(s.x>0&&c.hasG&&c.g<s.l&&!c.nc)w.push(['tip','MoE model: keep all layers on the GPU and push experts to the CPU with --n-cpu-moe. It is usually faster than lowering -ngl.']);
+ $('warn').innerHTML=w.map(x=>`<div class="wn ${x[0]}">${x[1]}</div>`).join('');
+ $('cmd').textContent=cmd(s,c)}
+function cmd(s,c){
+ const nl={bash:' \\\n  ',ps:' `\n  ',cmd:' ^\n  '}[$('sh').value],t=$('tool').value,a=[t,'-m '+($('file').value||'model.gguf')];
+ if(c.hasG)a.push('-ngl '+(s.ngl>s.l?99:s.ngl));
+ if(c.hasG&&s.x>0&&s.nc>0)a.push('--n-cpu-moe '+s.nc);
+ a.push('-c '+s.ctx);
+ if(s.b!==2048)a.push('-b '+s.b);
+ if(s.ub!==512)a.push('-ub '+s.ub);
+ if(s.np>1)a.push('-np '+s.np);
+ if(s.fa)a.push('-fa on');
+ if(s.kn!=='f16')a.push('-ctk '+s.kn);
+ if(s.vn!=='f16')a.push('-ctv '+s.vn);
+ if(s.nokv)a.push('--no-kv-offload');
+ if(s.gc>1)a.push('-ts '+Array(s.gc).fill(1).join(','));
+ if($('mlock').checked)a.push('--mlock');
+ if($('nommap').checked)a.push('--no-mmap');
+ a.push('-t '+(+$('thr').value||8));
+ if(t==='llama-server')a.push('--host 127.0.0.1 --port 8080');
+ return a.join(nl)}
+function modSel(){const m=MODELS[+$('mod').value];['mp','ml','me','mh','mk','md','mv','mx'].forEach((id,i)=>$(id).value=m[i+1]);$('nc').value=0;$('ngl').max=m[2]+1}
+function gpuSel(){const g=GPUS[+$('gpu').value];if(g[0]==='Custom')return;$('vr').value=g[1];if(!g[1])$('gc').value=0;else if(!+$('gc').value)$('gc').value=1}
+function upd(){$('ngl').max=(+$('ml').value||1)+1;const s=S();$('nc').disabled=false;$('nc').max=s.l;render(s,calc(s))}
+document.addEventListener('input',e=>{const id=e.target.id;
+ if(id==='gpu')gpuSel();else if(id==='mod')modSel();
+ else if(id==='ctxr')$('ctx').value=$('ctxr').value;else if(id==='ctx')$('ctxr').value=$('ctx').value;
+ upd()});
+$('fitl').onclick=()=>{$('ngl').value=fitL(S());upd()};
+$('fitc').onclick=()=>{const v=fitC(S());$('ctx').value=v;$('ctxr').value=v;upd()};
+$('copy').onclick=async()=>{const t=$('cmd').textContent,b=$('copy');
+ try{await navigator.clipboard.writeText(t)}catch(_){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(_){}a.remove()}
+ b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)};
+$('gpu').value=GPUS.findIndex(g=>g[0].startsWith('RTX 4090'));
+$('mod').value=MODELS.findIndex(m=>m[0].startsWith('Llama 3.3'));
+$('q').value='4.85';modSel();$('ngl').value=fitL(S());upd();
+</script>
+</body>
+</html>

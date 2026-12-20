@@ -1,0 +1,140 @@
+{
+ "generated": "2026-12-20T05:58:04.033Z",
+ "categories": {
+  "ai": {
+   "title": "AI and LLMs",
+   "emoji": "🧠"
+  },
+  "dev": {
+   "title": "Developer tools",
+   "emoji": "🛠️"
+  },
+  "everyday": {
+   "title": "Everyday",
+   "emoji": "🧰"
+  }
+ },
+ "tools": [
+  {
+   "category": "ai",
+   "slug": "llama-planner",
+   "path": "ai/llama-planner",
+   "title": "llama.cpp memory planner",
+   "description": "Estimate VRAM and RAM for a GGUF model, tune llama.cpp flags, and copy the command.",
+   "emoji": "🦙",
+   "tags": [
+    "llm",
+    "gguf",
+    "vram"
+   ],
+   "added": "2026-12-20T06:32:27+05:30",
+   "updated": "2026-12-20T06:32:27+05:30"
+  },
+  {
+   "category": "ai",
+   "slug": "llm-speed-estimator",
+   "path": "ai/llm-speed-estimator",
+   "title": "LLM speed estimator",
+   "description": "Estimate tokens per second from memory bandwidth, model size and how much of the model runs on the GPU.",
+   "emoji": "⚡",
+   "tags": [
+    "llm",
+    "speed",
+    "bandwidth"
+   ],
+   "added": "2026-12-20T06:32:27+05:30",
+   "updated": "2026-12-20T06:32:27+05:30"
+  },
+  {
+   "category": "ai",
+   "slug": "quant-size-compare",
+   "path": "ai/quant-size-compare",
+   "title": "Quant size comparison",
+   "description": "Compare GGUF file sizes across quantization levels and see which ones fit your memory.",
+   "emoji": "📊",
+   "tags": [
+    "gguf",
+    "quantization",
+    "size"
+   ],
+   "added": "2026-12-20T06:32:27+05:30",
+   "updated": "2026-12-20T06:32:27+05:30"
+  },
+  {
+   "category": "ai",
+   "slug": "token-cost-calculator",
+   "path": "ai/token-cost-calculator",
+   "title": "Token and cost calculator",
+   "description": "Estimate tokens from text, compare monthly API cost with running a local GPU, and find the break-even point.",
+   "emoji": "💸",
+   "tags": [
+    "tokens",
+    "cost",
+    "api",
+    "local"
+   ],
+   "added": "2026-12-20T06:32:27+05:30",
+   "updated": "2026-12-20T06:32:27+05:30"
+  },
+  {
+   "category": "dev",
+   "slug": "json-formatter",
+   "path": "dev/json-formatter",
+   "title": "JSON formatter",
+   "description": "Validate, format, minify and sort the keys of JSON in your browser. Nothing is uploaded.",
+   "emoji": "🧾",
+   "tags": [
+    "json",
+    "format",
+    "validate"
+   ],
+   "added": "2026-12-20T06:32:27+05:30",
+   "updated": "2026-12-20T06:32:27+05:30"
+  },
+  {
+   "category": "dev",
+   "slug": "regex-tester",
+   "path": "dev/regex-tester",
+   "title": "Regex tester",
+   "description": "Test JavaScript regular expressions with live match highlighting and capture groups.",
+   "emoji": "🔎",
+   "tags": [
+    "regex",
+    "text",
+    "debug"
+   ],
+   "added": "2026-12-20T06:32:27+05:30",
+   "updated": "2026-12-20T06:32:27+05:30"
+  },
+  {
+   "category": "everyday",
+   "slug": "emi-calculator",
+   "path": "everyday/emi-calculator",
+   "title": "EMI calculator",
+   "description": "Work out monthly loan payments, total interest and a yearly repayment schedule.",
+   "emoji": "🏦",
+   "tags": [
+    "loan",
+    "emi",
+    "finance"
+   ],
+   "added": "2026-12-20T06:32:27+05:30",
+   "updated": "2026-12-20T06:32:27+05:30"
+  },
+  {
+   "category": "everyday",
+   "slug": "unit-converter",
+   "path": "everyday/unit-converter",
+   "title": "Unit converter",
+   "description": "Convert length, weight, volume, speed, area, temperature and data sizes.",
+   "emoji": "📏",
+   "tags": [
+    "units",
+    "convert",
+    "temperature"
+   ],
+   "added": "2026-12-20T06:32:27+05:30",
+   "updated": "2026-12-20T06:32:27+05:30"
+  }
+ ]
+}

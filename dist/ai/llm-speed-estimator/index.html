@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LLM speed estimator</title>
+<meta name="description" content="Estimate tokens per second from memory bandwidth, model size and how much of the model runs on the GPU.">
+<meta name="emoji" content="⚡">
+<meta name="tags" content="llm, speed, bandwidth">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⚡%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#eceff4;--card:#fff;--ink:#16202c;--mut:#5d6b7c;--line:#d3dae4;--acc:#1f5fd6;--ok:#1f9a5a;--bad:#d23c3c;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1219;--card:#161d27;--ink:#e6ebf2;--mut:#93a1b3;--line:#27323f;--acc:#5b9bff;--ok:#4cc783;--bad:#ff6b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:18px 16px 48px}
+.back{color:var(--acc);font-size:14px;text-decoration:none}
+h1{font-size:24px;margin:8px 0 4px}h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+label{display:block;font-size:12px;color:var(--mut)}
+input,select,textarea,button{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;margin-top:3px}
+textarea{min-height:140px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+button{width:auto;cursor:pointer;background:var(--acc);color:#fff;border:0;font-weight:600;font-size:14px;padding:8px 14px;margin:0}
+.bt{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:end}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kv div{background:var(--bg);border-radius:8px;padding:10px}
+.kv b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.kv span{font-size:12px;color:var(--mut)}
+.bar{height:14px;border-radius:4px;background:var(--line);overflow:hidden;display:flex}.bar i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+pre{white-space:pre-wrap;word-break:break-word;margin:0;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.mut{color:var(--mut);font-size:13px}
+mark{background:#f2b13a66;color:inherit;border-radius:2px}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="../../">All tools</a>
+<h1>LLM speed estimator</h1>
+<p class="sub">Estimate tokens per second from memory bandwidth, model size and how much of the model runs on the GPU.</p>
+<section><div class="g">
+<label>Memory preset<select id="pre"></select></label>
+<label>GPU bandwidth (GB/s)<input id="gb" type="number" value="1008"></label>
+<label>System RAM bandwidth (GB/s)<input id="rb" type="number" value="90"></label>
+<label>Model file size (GiB)<input id="sz" type="number" step="0.1" value="18"></label>
+<label>Active weights % (MoE)<input id="ac" type="number" value="100" min="1" max="100"></label>
+<label>Weights on GPU %<input id="gp" type="number" value="100" min="0" max="100"></label>
+<label>Efficiency %<input id="ef" type="number" value="70" min="10" max="100"></label>
+</div></section>
+<section><div class="kv"><div><b id="tps"></b><span>tokens per second</span></div><div><b id="ms"></b><span>ms per token</span></div><div><b id="bn"></b><span>bottleneck</span></div></div>
+<div class="bar" style="margin-top:12px"><i id="b1" style="background:var(--acc)"></i></div>
+<p class="mut" id="nt"></p></section>
+<p class="mut">Token generation is limited by memory bandwidth: every token reads the active weights once. Prompt processing depends on compute and is not modelled. Real speeds are often 50 to 80 percent of the ceiling, so adjust efficiency to match your own measurements. For a MoE model, set active weights to the share used per token.</p>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const P=[["RTX 3060 12GB",360],["RTX 3090",936],["RTX 4060 Ti",288],["RTX 4070",504],["RTX 4080 Super",736],["RTX 4090",1008],["RTX 5090",1792],["Apple M2 Max",400],["Apple M4 Max",546],["Apple M3 Ultra",819],["Custom",0]];
+$("pre").innerHTML=P.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join("");
+$("pre").value=5;
+function u(){
+ const n=i=>+$(i).value||0,gb=n("gb"),rb=n("rb"),s=n("sz")*1.073741824,a=n("ac")/100,g=n("gp")/100,e=Math.max(.05,n("ef")/100);
+ const tg=g>0?s*a*g/gb:0,tc=g<1?s*a*(1-g)/rb:0,t=(tg+tc)/e,tps=1/t,ok=isFinite(tps)&&tps>0;
+ $("tps").textContent=ok?tps.toFixed(tps<10?1:0):"n/a";
+ $("ms").textContent=ok?(t*1000).toFixed(0):"n/a";
+ $("bn").textContent=tc>tg?"System RAM":"GPU memory";
+ $("b1").style.width=ok?Math.min(100,tps)+"%":"0";
+ $("nt").textContent=!ok?"Bandwidth values must be above zero.":tps<5?"Slower than reading speed. Bar scale is 0 to 100 tokens per second.":tps<15?"Comfortable for chat. Bar scale is 0 to 100 tokens per second.":"Fast. Bar scale is 0 to 100 tokens per second.";
+}
+document.addEventListener("input",e=>{if(e.target.id==="pre"){const b=P[+e.target.value][1];if(b)$("gb").value=b}u()});
+u();
+</script>
+</body>
+</html>
