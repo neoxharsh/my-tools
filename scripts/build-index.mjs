@@ -47,7 +47,7 @@ const categories=existsSync("categories.json")?JSON.parse(readFileSync("categori
 rmSync("dist",{recursive:true,force:true});
 mkdirSync("dist");
 for(const f of ["index.html","404.html","assets"])if(existsSync(f))cpSync(f,join("dist",f),{recursive:true});
-for(const t of tools)cpSync(t.path,join("dist",t.path),{recursive:true});for(const t of tools)if(t.path.endsWith('index.html'))cpSync(t.path,join("dist",t.path),{recursive:true,filter:content=>content.replace(/max-width:400px/g,'width:400px')});
+for(const t of tools)cpSync(t.path,join("dist",t.path),{recursive:true});for(const t of tools)if(t.path.endsWith('index.html'))cpSync(t.path,join("dist",t.path),{recursive:true,filter:content=>content.replace(/max-width:400px/g,'width:400px').replace(/style="width:400px"/g,'style="width:400px; max-width:400px; white-space:nowrap; overflow:hidden"')});;
 writeFileSync("dist/tools.json",JSON.stringify({generated:new Date().toISOString(),categories,tools},null,1));
 console.log(`Built ${tools.length} tool(s):`);
 for(const t of tools)console.log(`  ${t.path}  ${t.title}`);

@@ -137,7 +137,7 @@ pre{background:var(--code);color:var(--codeink);padding:12px;border-radius:8px;o
  <div class="g" style="margin-top:0">
   <label>Program<select id="tool"><option>llama-server</option><option>llama-cli</option></select></label>
   <label>Shell<select id="sh"><option value="bash">bash / zsh</option><option value="ps">PowerShell</option><option value="cmd">cmd</option></select></label>
-  <label class="w2">Model file<input id="file" type="text" value="model.gguf" style="width:400px"></label>
+  <label class="w2">Model file<input id="file" type="text" value="model.gguf" style="width:400px; max-width:400px; white-space:nowrap; overflow:hidden"></label>
  </div>
  <pre id="cmd" style="max-width:600px"></pre>
  <div class="row"><span class="note" style="margin:0">Uses -fa on, which needs a recent llama.cpp build.</span><button id="copy" type="button">Copy</button></div>
